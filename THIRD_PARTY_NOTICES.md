@@ -8,7 +8,7 @@
 | ------------------------------------------------------------------------------------- | ---------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [three.js](https://threejs.org/)                                                      | 0.185.1                | MIT        | pnpmで導入し、`scripts/prepare-vendor.mjs` が `public/vendor/` へコピーする。ライセンス本文も `public/vendor/three-LICENSE.txt` として一緒に配信する |
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) のデコーダー（three.js同梱版） | 1.1（three.js 0.185.1に同梱） | MIT | `public/vendor/addons/libs/meshopt_decoder.module.js` と、全文の `public/vendor/meshoptimizer-LICENSE.txt` を配信する |
-| [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) | 1.0.1 | Apache-2.0 | ローカル用の `public/vendor/mediapipe/` へコピーし、`LICENSE.txt` も同梱する |
+| [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) | 1.0.1 | Apache-2.0 | ブラウザー配信用の `public/vendor/mediapipe/` へコピーし、`LICENSE.txt` も同梱する |
 
 `public/vendor/` はGitに含めず、`pnpm start`・`pnpm run dev`・`pnpm test` の前に作られます。
 
@@ -19,6 +19,10 @@
 | 名前                                                | ライセンス | 場所                                                                                                    |
 | --------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
 | MediaPipe Hand Landmarker（float16 v1、Google配布） | Apache-2.0 | `public/motion/hand_landmarker-float16-v1.task`。ライセンス本文は `public/motion/MEDIAPIPE-LICENSE.txt` |
+
+| MediaPipe Pose Landmarker Lite（float16 v1、Google配布） | Apache-2.0 | `public/motion/pose_landmarker_lite-float16-v1.task`。ライセンス本文は `public/motion/MEDIAPIPE-LICENSE.txt` |
+
+姿勢推定モデルの配布元とライセンスは [Googleのガイド](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker#models) と [公式モデルカード](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite) を参照してください。
 
 公式ガイドからリンクされた [Hand Trackingモデルカード（2ページ目）](https://storage.googleapis.com/mediapipe-assets/Model%20Card%20Hand%20Tracking%20(Lite_Full)%20with%20Fairness%20Oct%202021.pdf) でも、学習済みモデルがApache License 2.0であることを確認しています。
 

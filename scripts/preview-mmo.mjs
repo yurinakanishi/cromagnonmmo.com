@@ -4,11 +4,13 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { sha256 } from './exhibition-integrity.mjs';
-import { auditEnvironmentDirectory } from './environment-assets.mjs';
+import { auditEnvironmentDirectory, browserBuildProfile } from './environment-assets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const report = JSON.parse(await readFile(path.join(root, 'output/cloudflare-build.json'), 'utf8'));
-if (report.profile?.environment !== 'mmo' || report.profile.cameraControls !== false)
+const profile = browserBuildProfile('mmo');
+if (report.profile?.environment !== profile.environment ||
+    report.profile.cameraControls !== profile.cameraControls)
   throw new Error('Build the MMO release first: pnpm run build:mmo');
 if (
   report.buildId !==
@@ -31,7 +33,7 @@ for (const file of report.workerFiles)
 const port = Number(process.env.CRO_MMO_PREVIEW_PORT || 8787);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid preview port');
 console.log(
-  `MMO local preview: http://localhost:${port}/\nFixed build: ${report.buildId}\nCamera controls excluded. Storage: .wrangler/state/mmo\nThis command runs locally and does not deploy.`,
+  `MMO local preview: http://localhost:${port}/\nFixed build: ${report.buildId}\nCamera controls: ${report.profile.cameraControls ? 'available' : 'disabled'}. Storage: .wrangler/state/mmo\nThis command runs locally and does not deploy.`,
 );
 const child = spawn(
   process.execPath,

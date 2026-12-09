@@ -402,6 +402,9 @@ function performCue(command: TouchAction) {
     case 'center':
       if (!assistedControls()) renderer.focusPlayer(player()?.facing + Math.PI);
       break;
+    case 'body':
+      motionControls?.open();
+      break;
     case 'inspect':
       viewTargetedCompanion();
       break;
@@ -863,7 +866,7 @@ function addChat(message) {
 function connection(connected, label) {
   if (!connected) chatUI?.setOpen(false);
   if (!connected)
-    motionControls?.pause('通信が切れました。再接続後、操作する手を確認して自動再開します。');
+    motionControls?.pause('通信が切れました。再接続後、カメラの前に立つと自動再開します。');
   joined = connected;
   renderer.audio.setActive(connected);
   updateCharacterSwitch(player(), renderer.serverNow(), connected);
@@ -1051,7 +1054,7 @@ async function connect(automatic = false) {
         (previous?.mountId ?? previous?.boatId ?? null) !==
         (player()?.mountId ?? player()?.boatId ?? null)
       ) {
-        motionControls?.pause('乗り物が変わりました。操作する手を戻すと自動再開します。');
+        motionControls?.pause('乗り物が変わりました。カメラの前に立つと自動再開します。');
         movementCommands.reset();
         lastGait = null;
       }
@@ -1525,20 +1528,24 @@ function preferredPet(): InteractionTarget | null {
         label: `${mascotName(mascotKeyOf(body))}を撫でる`,
       },
     }));
+  const nearest = () =>
+    candidates.sort((a, b) => distance(me, a.point) - distance(me, b.point))[0] ?? null;
   if (assistedControls()) {
-    const selected = petAssist.choose(
-      candidates.flatMap((candidate) => {
-        const score = assistScore(candidate.point);
-        return score === null ? [] : [{ id: candidate.choice.targetId, score, value: candidate }];
-      }),
-      performance.now(),
-    );
+    const selected =
+      petAssist.choose(
+        candidates.flatMap((candidate) => {
+          const score = assistScore(candidate.point);
+          return score === null ? [] : [{ id: candidate.choice.targetId, score, value: candidate }];
+        }),
+        performance.now(),
+      ) ??
+      // A petting motion has no aim, and a companion floating with its dots stays behind its
+      // person: with the body controls, any companion within reach can be stroked.
+      (motionControls?.ownsInput ? nearest() : null);
     renderer.setAssistMarker('interact', selected?.point ?? null, '撫でる');
     return selected?.choice ?? null;
   }
-  return (
-    candidates.sort((a, b) => distance(me, a.point) - distance(me, b.point))[0]?.choice ?? null
-  );
+  return nearest()?.choice ?? null;
 }
 function petNearbyCompanion() {
   const choice = preferredPet();
@@ -3251,6 +3258,7 @@ const handFeature = createHandControls($('.game-viewport'), {
     clearMovementInput();
     renderer.cancel?.();
   },
+  characterKey: () => characterModel(player() ?? profile).key,
 });
 motionControls = handFeature?.controls;
 function touchPlayable(command?: TouchAction) {
@@ -3273,6 +3281,7 @@ function touchPlayable(command?: TouchAction) {
 touchControls = new TouchControls($('.game-viewport'), {
   icon,
   chat: !fixedIdentity && !solo,
+  body: !!motionControls,
   available: touchPlayable,
   perform: performCue,
   move: updateMovementInput,
@@ -3338,6 +3347,8 @@ export function resetMotionMetrics() {
   motionControls?.camera.resetMetrics();
 }
 let lastMoveSent = 0;
+/** Camera follow rate per second. Body motion follows arm turns quickly. */
+const CAMERA_FOLLOW_RATE = { hands: 24, easy: 3.2 } as const;
 const motionPetHold = handFeature?.petHold;
 function assistedMovement(
   forward: number,
@@ -3355,7 +3366,11 @@ function assistedMovement(
   if (!active || locked) forward = turn = 0;
   const identity = `${me.id}:${me.warpSequence ?? 0}:${me.mountId ?? ''}:${me.boatId ?? ''}:${me.carrierId ?? ''}:${characterModel(me).key}`;
   const { dx, dz, facing } = assistedNavigation.step(forward, turn, now, identity, me.facing);
-  renderer.setAutomaticCamera(assistedNavigation.heading, active && !locked);
+  renderer.setAutomaticCamera(
+    assistedNavigation.heading,
+    active && !locked,
+    assistedSource === 'hands' ? CAMERA_FOLLOW_RATE.hands : CAMERA_FOLLOW_RATE.easy,
+  );
   if (forward || turn) renderer.endCompanionView();
   renderer.prediction?.setInput(dx, dz, running, now, facing);
   const direction = `${dx},${dz}${facing === undefined ? '' : `,${facing}`}`;
@@ -3424,19 +3439,19 @@ function updateMovementInput() {
     const now = performance.now(),
       input = motionControls.input;
     let intent = input.read(now);
-    const movement = {
-      offset: input.movementOffset,
-      push: input.movementPush,
-      roll: input.movementRoll,
-    };
     const petting = !!pettingMascot(state, selfId);
-    const target = interactionTarget(preferredPet(), nearby());
+    // A stroke pets a companion first; a grab uses the nearby interaction bound to E.
+    const pet = preferredPet();
+    const reachable = nearby();
+    const target = interactionTarget(pet, reachable);
+    motionControls.petting = petting || motionPetHold.active;
     motionControls.interactionHint =
       petting || motionPetHold.active
         ? 'なでています'
         : target
-          ? `${input.actionHand === 'left' ? '左手' : '右手'}を低く横ふり → ${target.label}`
+          ? `手を開いて横にふる → ${target.label}`
           : '';
+    motionControls.grabHint = reachable ? `パーからグー → ${reachable.label}` : '';
     motionControls.attackStatus =
       attackBlockReason(player(), renderer.serverNow()) || '攻撃できます';
     for (const event of motionControls.input.consumeActions(now)) {
@@ -3447,8 +3462,9 @@ function updateMovementInput() {
           attack();
         }
         motionControls.reportAction(
-          blocked || '銃の形を認識 → 攻撃。指を開いてから、もう一度銃の形へ。',
+          blocked || '突きを認識 → 攻撃。手を引いてから、もう一度突き出せます。',
           !blocked,
+          'attack',
         );
       } else if (event.action === 'jump') {
         const allowed = canStartJump(player(), renderer.serverNow());
@@ -3458,18 +3474,35 @@ function updateMovementInput() {
         }
         motionControls.reportAction(
           allowed
-            ? '上げる動きを認識 → ジャンプ。下ろすと次を出せます。'
+            ? 'ジャンプを認識 → ジャンプ。着地すると次を出せます。'
             : '今はジャンプできません。着地や動作の終了を待ってください。',
           allowed,
+          'jump',
+        );
+      } else if (event.action === 'grab') {
+        if (reachable) {
+          motionPetHold.reset();
+          action(reachable.action, reachable.targetId);
+        }
+        motionControls.reportAction(
+          reachable
+            ? `つかむ動きを認識 → ${reachable.label}`
+            : 'つかむ動きは認識しました。近くに拾えるものがありません。',
+          !!reachable,
+          'grab',
         );
       } else {
         if (petting || motionPetHold.active) {
-          motionControls.reportAction('撫でています。なで続けなくても大丈夫です。', true);
+          motionControls.reportAction(
+            '撫でています。なで続けなくても大丈夫です。',
+            true,
+            'interact',
+          );
           continue;
         }
         if (target) {
           if (target.action === 'petMascot') {
-            motionPetHold.begin(input.sessionId, now, movement);
+            motionPetHold.begin(input.sessionId, now, null);
             // Stop before the action reaches the server, so the first pet tick is stationary.
             renderer.prediction?.stop();
             send({ type: 'move', dx: 0, dz: 0, running: false });
@@ -3480,17 +3513,19 @@ function updateMovementInput() {
         }
         motionControls.reportAction(
           target
-            ? `横なでを認識 → ${target.label}`
-            : '横なでは認識しました。近くに相手がいません。',
+            ? `なでる動きを認識 → ${target.label}`
+            : 'なでる動きは認識しました。近くに相手がいません。',
           !!target,
+          'interact',
         );
       }
     }
-    intent = motionPetHold.filter(intent, movement, petting, now);
+    intent = motionPetHold.filter(intent, null, petting, now);
+    // Swinging the arms faster runs; the always-run setting still applies.
     assistedMovement(
       intent.forward,
       intent.turn,
-      tuning.alwaysRun,
+      intent.running || tuning.alwaysRun,
       now,
       gameFocused && intent.active,
     );

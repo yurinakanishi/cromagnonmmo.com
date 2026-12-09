@@ -1,9 +1,41 @@
-import { MotionInputAdapter, type MotionFrame } from './motion-input.js';
+import type { MotionFrame, MotionState } from './motion-input.js';
 import { normalizeHands } from './motion-hands.js';
 import { MotionMetrics } from './motion-metrics.js';
 import { debugLandmarks, type MotionDebugFrame } from './motion-debug.js';
+import { debugBodyLandmarks, debugBodyVisibility, type DetectedBody } from './motion-body.js';
 
 export type MotionDelegate = 'CPU' | 'GPU' | 'preview';
+export type MotionTrackingMode = 'hands' | 'body';
+/** A recognition result: hand landmarks or one body, depending on the tracker's mode. */
+export interface MotionTrackerFrame extends Omit<MotionFrame, 'hands'> {
+  hands?: MotionFrame['hands'];
+  body?: DetectedBody | null;
+  inferenceMs?: number;
+}
+/**
+ * Receives the picture each result was computed from, with that result, after the input has
+ * read it (the face-masked preview). The camera closes the bitmap after.
+ */
+export type MotionFrameSink = (
+  bitmap: ImageBitmap,
+  frame: MotionTrackerFrame,
+  receivedAtMainMs: number,
+) => void;
+/** What the camera needs from an input adapter (hands: MotionInputAdapter, body: MotionBodyInput). */
+export interface MotionTracker {
+  readonly trackingMode?: MotionTrackingMode;
+  readonly state: MotionState;
+  reason: string;
+  readonly sessionId: number;
+  readonly trackingLosses: number;
+  start(): void;
+  calibrate(): void;
+  pause(reason?: string): void;
+  read(now: number): unknown;
+  accept(frame: MotionTrackerFrame, now: number): boolean;
+  fail(reason: string): void;
+  stop(): void;
+}
 export interface CameraOptions {
   delegate: MotionDelegate;
   hz: 10 | 15 | 20;
@@ -54,13 +86,18 @@ export class MotionCamera {
   private lastAppliedFrame = -1;
   private removers: (() => void)[] = [];
   options: CameraOptions = { delegate: 'CPU', hz: 15 };
+  /** When set, the Worker sends each analysed picture back for it. */
+  frameSink: MotionFrameSink | null = null;
   constructor(
-    readonly input: MotionInputAdapter,
+    readonly input: MotionTracker,
     readonly video: HTMLVideoElement,
     private changed: () => void,
     private safetyStop: () => void,
     private applyInput: () => void = () => {},
   ) {}
+  get trackingMode(): MotionTrackingMode {
+    return this.input.trackingMode ?? 'hands';
+  }
 
   async start(options: CameraOptions = this.options) {
     this.stop();
@@ -88,8 +125,9 @@ export class MotionCamera {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
-          width: { ideal: 640 },
-          height: { ideal: 480 },
+          // Hands two metres away need the pixels: the fingers are read on crops of them.
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
           frameRate: { ideal: 30 },
           ...(options.deviceId
             ? { deviceId: { exact: options.deviceId } }
@@ -178,7 +216,8 @@ export class MotionCamera {
         );
       } else {
         this.phase = 'model';
-        this.input.reason = '手の認識を準備しています…';
+        this.input.reason =
+          this.trackingMode === 'body' ? '体の認識を準備しています…' : '手の認識を準備しています…';
         this.changed();
         const worker = new Worker(new URL('./motion-worker.js', import.meta.url), {
           type: 'module',
@@ -192,91 +231,119 @@ export class MotionCamera {
           if (generation === this.generation) this.fail('認識 Worker の通信に失敗しました。');
         };
         worker.onmessage = ({ data }) => {
-          if (generation !== this.generation || data.bootId !== generation) return;
-          if (data.type === 'ready') {
-            clearTimeout(this.initializeTimer);
-            this.ready = true;
-            this.phase = 'live';
-            this.metrics.modelLoadMs = data.modelLoadMs;
-            this.metrics.startupMs = performance.now() - start;
-            // Permission/model completion must not undo a menu, blur or disconnect pause.
-            if (this.input.state === 'STARTING') this.input.calibrate();
-            this.changed();
-            return;
+          const picture: ImageBitmap | undefined = data.bitmap;
+          try {
+            this.received(data, generation, start);
+          } finally {
+            picture?.close();
           }
-          if (data.type === 'error') {
-            const reason =
-              data.stage === 'model'
-                ? '認識モデルを読み込めません。配布ファイルを確認してください。'
-                : data.stage === 'wasm'
-                  ? '認識用 WASM を初期化できません。GPU選択時はCPUで試してください。'
-                  : '認識処理が停止しました。もう一度開始してください。';
-            this.fail(reason);
-            return;
-          }
-          if (data.type !== 'result' || data.frameId !== this.pending?.frameId) return;
-          this.busy = false;
-          this.pending = null;
-          const now = performance.now();
-          const previous = this.input.state;
-          this.metrics.frames++;
-          this.metrics.startedAt ||= now;
-          this.metrics.record('inferenceMs', data.inferenceMs);
-          this.metrics.record('captureToResultMs', now - data.sampledAtMainMs);
-          if (this.lastResultAt) this.metrics.record('resultIntervalMs', now - this.lastResultAt);
-          this.lastResultAt = now;
-          // Debugging must also show why a result was unusable for controls.
-          // Keep it separate from acceptance/calibration and discard old sessions.
-          if (
-            data.sessionId === this.input.sessionId &&
-            Number.isFinite(data.sampledAtMainMs) &&
-            data.sampledAtMainMs <= now &&
-            Number.isFinite(data.width) &&
-            data.width > 0 &&
-            Number.isFinite(data.height) &&
-            data.height > 0
-          ) {
-            this.debugFrame = {
-              frameId: data.frameId,
-              sampledAtMainMs: data.sampledAtMainMs,
-              receivedAtMainMs: now,
-              width: data.width,
-              height: data.height,
-              landmarks: debugLandmarks(data.hands),
-            };
-          }
-          if (
-            data.sessionId !== this.input.sessionId ||
-            !this.input.accept(data as MotionFrame, now)
-          ) {
-            this.metrics.dropped++;
-            this.changed();
-            void this.capture(generation);
-            return;
-          }
-          const normalized = normalizeHands(data);
-          if (normalized?.left && normalized.right) this.metrics.valid++;
-          this.lastReceivedAt = now;
-          this.lastReceivedFrame = data.frameId;
-          if (this.input.state !== 'ACTIVE' && previous === 'ACTIVE') {
-            this.metrics.trackingLosses = this.input.trackingLosses - this.lossBaseline;
-            this.safetyStop();
-          }
-          // Render callbacks can be throttled independently of live video/inference.
-          // Deliver a fresh gesture now; do not let it expire waiting for a draw.
-          if (this.input.state === 'ACTIVE') this.applyInput();
-          this.changed();
-          // A slow inference should start the freshest available frame as soon
-          // as it finishes; never wait behind an extra video/timer callback.
-          void this.capture(generation);
         };
-        worker.postMessage({ type: 'init', bootId: generation, delegate: options.delegate });
+        worker.postMessage({
+          type: 'init',
+          bootId: generation,
+          delegate: options.delegate,
+          mode: this.trackingMode,
+        });
       }
       this.changed();
       this.schedule(generation);
     } catch (error) {
       if (generation === this.generation) this.fail(errorMessage(error));
     }
+  }
+  private received(data: any, generation: number, start: number) {
+    if (generation !== this.generation || data.bootId !== generation) return;
+    if (data.type === 'ready') {
+      clearTimeout(this.initializeTimer);
+      this.ready = true;
+      this.phase = 'live';
+      this.metrics.modelLoadMs = data.modelLoadMs;
+      this.metrics.startupMs = performance.now() - start;
+      // Permission/model completion must not undo a menu, blur or disconnect pause.
+      if (this.input.state === 'STARTING') this.input.calibrate();
+      this.changed();
+      return;
+    }
+    if (data.type === 'error') {
+      const reason =
+        data.stage === 'model'
+          ? '認識モデルを読み込めません。配布ファイルを確認してください。'
+          : data.stage === 'wasm'
+            ? '認識用 WASM を初期化できません。GPU選択時はCPUで試してください。'
+            : '認識処理が停止しました。もう一度開始してください。';
+      this.fail(reason);
+      return;
+    }
+    if (data.type !== 'result' || data.frameId !== this.pending?.frameId) return;
+    this.busy = false;
+    this.pending = null;
+    const now = performance.now();
+    const previous = this.input.state;
+    this.metrics.frames++;
+    this.metrics.startedAt ||= now;
+    this.metrics.record('inferenceMs', data.inferenceMs);
+    this.metrics.record('captureToResultMs', now - data.sampledAtMainMs);
+    if (this.lastResultAt) this.metrics.record('resultIntervalMs', now - this.lastResultAt);
+    this.lastResultAt = now;
+    // Debugging must also show why a result was unusable for controls.
+    // Keep it separate from acceptance/calibration and discard old sessions.
+    if (
+      data.sessionId === this.input.sessionId &&
+      Number.isFinite(data.sampledAtMainMs) &&
+      data.sampledAtMainMs <= now &&
+      Number.isFinite(data.width) &&
+      data.width > 0 &&
+      Number.isFinite(data.height) &&
+      data.height > 0
+    ) {
+      const body = this.trackingMode === 'body';
+      this.debugFrame = {
+        frameId: data.frameId,
+        sampledAtMainMs: data.sampledAtMainMs,
+        receivedAtMainMs: now,
+        width: data.width,
+        height: data.height,
+        landmarks: body ? debugBodyLandmarks(data.body) : debugLandmarks(data.hands),
+        ...(body ? { visibility: debugBodyVisibility(data.body) } : {}),
+      };
+    }
+    const accepted =
+      data.sessionId === this.input.sessionId && this.input.accept(data as MotionTrackerFrame, now);
+    if (data.bitmap && this.debugFrame?.frameId === data.frameId) {
+      try {
+        this.frameSink?.(data.bitmap, data as MotionTrackerFrame, now);
+      } catch (error) {
+        // Showing or filming a picture must never stop the controls; still report it.
+        queueMicrotask(() => {
+          throw error;
+        });
+      }
+    }
+    if (!accepted) {
+      this.metrics.dropped++;
+      this.changed();
+      void this.capture(generation);
+      return;
+    }
+    if (this.trackingMode === 'body') {
+      if (data.body) this.metrics.valid++;
+    } else {
+      const normalized = normalizeHands(data);
+      if (normalized?.left && normalized.right) this.metrics.valid++;
+    }
+    this.lastReceivedAt = now;
+    this.lastReceivedFrame = data.frameId;
+    if (this.input.state !== 'ACTIVE' && previous === 'ACTIVE') {
+      this.metrics.trackingLosses = this.input.trackingLosses - this.lossBaseline;
+      this.safetyStop();
+    }
+    // Render callbacks can be throttled independently of live video/inference.
+    // Deliver a fresh gesture now; do not let it expire waiting for a draw.
+    if (this.input.state === 'ACTIVE') this.applyInput();
+    this.changed();
+    // A slow inference should start the freshest available frame as soon
+    // as it finishes; never wait behind an extra video/timer callback.
+    void this.capture(generation);
   }
   private async refreshDevices(generation: number) {
     try {
@@ -343,7 +410,15 @@ export class MotionCamera {
       }
       this.metrics.record('captureMs', performance.now() - at);
       this.worker!.postMessage(
-        { type: 'frame', bootId: generation, sessionId, frameId, sampledAtMainMs: at, bitmap },
+        {
+          type: 'frame',
+          bootId: generation,
+          sessionId,
+          frameId,
+          sampledAtMainMs: at,
+          bitmap,
+          returnFrame: !!this.frameSink,
+        },
         [bitmap],
       );
       bitmap = null; // Transferred; the Worker owns and closes it in a finally block.

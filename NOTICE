@@ -26,8 +26,8 @@ the documents and the production records. The only exceptions are these.
 
 3. Third-party materials, which keep their own owners and licenses: the
    libraries, models, data and sounds listed in THIRD_PARTY_NOTICES.md
-   (including public/motion/hand_landmarker-float16-v1.task and
-   public/motion/MEDIAPIPE-LICENSE.txt), and the X, Instagram and Facebook
+   (including public/motion/hand_landmarker-float16-v1.task,
+   public/motion/pose_landmarker_lite-float16-v1.task and public/motion/MEDIAPIPE-LICENSE.txt), and the X, Instagram and Facebook
    logos on the share buttons, which are trademarks of their owners.
 
 The 3D models that the author published on Meshmell (listed in
@@ -58,8 +58,8 @@ Commons Attribution 4.0 International license (CC BY 4.0).
    public/favicon.ico）は対象外で、すべての権利を保持しています。
 
 3. 外部の素材。THIRD_PARTY_NOTICES.md に挙げたライブラリ・モデル・データ・音
-   （public/motion/hand_landmarker-float16-v1.task と
-   public/motion/MEDIAPIPE-LICENSE.txt を含む）、共有ボタンのX・Instagram・
+   （public/motion/hand_landmarker-float16-v1.task、
+   public/motion/pose_landmarker_lite-float16-v1.task と public/motion/MEDIAPIPE-LICENSE.txt を含む）、共有ボタンのX・Instagram・
    Facebookのロゴ（各社の商標）は、それぞれの持ち主とライセンスに従います。
 
 作者がMeshmellで公開した3Dモデル（docs/meshmell-upload.md に一覧）は、Meshmellで

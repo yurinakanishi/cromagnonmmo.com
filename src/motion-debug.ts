@@ -35,6 +35,8 @@ export interface MotionDebugFrame {
   width: number;
   height: number;
   landmarks: (Point | null)[] | null;
+  /** Body mode only: the model's per-point visibility estimate. */
+  visibility?: number[] | null;
 }
 /** Only the latest 2D hand landmarks, never body, model z or world coordinates. */
 export function debugLandmarks(hands: HandPair | null | undefined): (Point | null)[] | null {

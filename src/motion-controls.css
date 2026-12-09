@@ -60,6 +60,114 @@ body:not(.in-game) #motion-controls,
   background: #142b23f5;
   box-shadow: 0 8px 26px #0004;
 }
+/* Words for screen readers and the checks only (2026-11-30: the HUD shows no words). */
+#motion-controls .motion-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+/*
+ * What the body is doing, as icons: the way of moving lights up, an
+ * action glows as it builds and flashes when recognised, red when the game says no; dim when
+ * it cannot happen now (no body seen, or nobody near to pet).
+ */
+/*
+ * Two rows, readable from where the player stands: the three ways of moving centred on top,
+ * the four actions below (つかむ joined them on 2026-12-04). Each tile spans two of eight
+ * columns, so both rows keep one tile size.
+ */
+.motion-moves {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.motion-moves img {
+  grid-column: span 2;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  padding: 1px;
+  border-radius: 12px;
+  background: #ffffff0d;
+  opacity: 0.35;
+  filter: grayscale(0.9) brightness(0.7);
+  transition:
+    opacity 0.15s,
+    filter 0.15s,
+    transform 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
+  user-select: none;
+}
+.motion-moves img:first-child {
+  grid-column: 2 / span 2;
+}
+.motion-moves img[data-state='idle'] {
+  opacity: 0.7;
+  filter: grayscale(0.45) brightness(0.85);
+}
+.motion-moves img[data-state='charge'] {
+  opacity: calc(0.7 + var(--charge, 0) * 0.3);
+  filter: grayscale(calc(0.45 - var(--charge, 0) * 0.45));
+  box-shadow: 0 0 0 2px rgb(255 211 77 / calc(var(--charge, 0) * 0.7));
+}
+.motion-moves img[data-state='lit'] {
+  opacity: 1;
+  filter: none;
+  transform: scale(1.1);
+  background: #ffd34d38;
+  box-shadow:
+    0 0 0 2px #ffd34d,
+    0 0 14px #ffd34d99;
+}
+.motion-moves img[data-state='denied'] {
+  opacity: 0.95;
+  filter: grayscale(0.2);
+  background: #ff5f5f33;
+  box-shadow:
+    0 0 0 2px #ff7a7a,
+    0 0 12px #ff5f5f88;
+}
+/* The player during play: the analysed pictures, face hidden or shown. */
+.motion-self {
+  position: relative;
+  margin: 10px 0 8px;
+}
+.motion-self[hidden] {
+  display: none;
+}
+#motion-self {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 32vh;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #0a1510;
+}
+#motion-controls #motion-self-face {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  min-height: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
+  background: #000a;
+}
+#motion-controls #motion-self-face[aria-pressed='false'] {
+  background: #5a3c12d9;
+}
 #motion-panel {
   max-height: calc(100dvh - 196px);
   overflow-y: auto;
@@ -88,58 +196,11 @@ body:not(.in-game) #motion-controls,
 .motion-hud-caption span:last-child {
   color: #95ddbc;
 }
-.motion-current {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 55px;
-}
-.motion-current strong {
-  font-size: 18px;
-  line-height: 1.4;
-}
-#motion-direction {
-  display: grid;
-  place-items: center;
-  flex: 0 0 34px;
-  height: 34px;
-  color: #a9efd0;
-  font-size: 28px;
-}
 #motion-controls .motion-stop-hint {
   font-size: 12px;
   color: #e8d9ac;
   padding: 8px 0;
   border-top: 1px solid #ffffff21;
-}
-#motion-live-notice {
-  font-size: 12px;
-  color: #ffd88d;
-}
-.motion-action-glance {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-  margin-top: 6px;
-}
-.motion-action-glance > div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  border-radius: 8px;
-  padding: 3px 0 5px;
-}
-.motion-action-glance span {
-  font-size: 10px;
-  white-space: nowrap;
-}
-.motion-action-glance .motion-gesture {
-  width: 45px;
-  height: 37px;
-}
-.motion-action-glance .is-current {
-  background: #42664e;
-  color: #c5ffe0;
 }
 .motion-gesture {
   width: 70px;
@@ -154,12 +215,6 @@ body:not(.in-game) #motion-controls,
   fill: none;
   stroke: #eed89b;
   stroke-width: 2.7;
-}
-#motion-interaction-target {
-  font-size: 12px;
-  color: #a9efd0;
-  padding-top: 6px;
-  border-top: 1px solid #ffffff21;
 }
 .motion-steps {
   display: flex;
@@ -203,6 +258,24 @@ body:not(.in-game) #motion-controls,
   object-fit: contain;
   transform: scaleX(-1);
 }
+#motion-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: none;
+}
+/* The mask is drawn on the analysed picture itself; the live video only feeds recognition. */
+.motion-preview[data-masked='true'] video {
+  opacity: 0;
+}
+.motion-preview[data-masked='true'] #motion-frame {
+  display: block;
+}
+.motion-face-option {
+  margin-top: -2px;
+}
 .motion-preview svg {
   position: absolute;
   inset: 0;
@@ -216,16 +289,18 @@ body:not(.in-game) #motion-controls,
   stroke-width: 2;
   stroke-dasharray: 5 4;
 }
+/* The arms in cave-painting pigment, as on the self view (motion-frame-view.ts). */
 #motion-skeleton {
   fill: none;
-  stroke: #55f3bb;
+  stroke: #d0703a;
   stroke-linecap: round;
   stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px #1c0f08) drop-shadow(0 0 1px #1c0f08);
 }
 #motion-skeleton circle {
-  fill: #55f3bb;
-  stroke: #11251e;
-  stroke-width: 1.5;
+  fill: #d0703a;
+  stroke: #1c0f08;
+  stroke-width: 3;
 }
 #motion-skeleton text {
   fill: #fff;
@@ -322,16 +397,6 @@ body:not(.in-game) #motion-controls,
   font-size: 11px;
   color: #becbbe;
   margin: 8px 0;
-}
-#motion-action-feedback {
-  padding: 12px 16px;
-  border: 1px solid #98c8a1;
-  border-radius: 12px;
-  background: #204d39;
-}
-#motion-action-feedback[data-accepted='false'] {
-  background: #493b24;
-  border-color: #d2b371;
 }
 /* Diagnostics stay within the explicitly opened troubleshooting section. */
 .motion-debug-toolbar {
@@ -446,6 +511,97 @@ body:not(.in-game) #motion-controls,
 #motion-controls.motion-expanded[data-panel='help'] {
   width: min(600px, calc(100% - 32px));
 }
+.motion-figure:not(.motion-hand) path {
+  fill: none;
+}
+.motion-meters {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 4px;
+}
+.motion-meter {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #c4d8c9;
+}
+.motion-meter > span:last-child {
+  text-align: right;
+  color: #f5f2e7;
+  white-space: nowrap;
+}
+.motion-meter-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: #ffffff1c;
+}
+.motion-meter-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-radius: 4px;
+  background: #7fd6a7;
+  transition: width 0.15s linear;
+}
+#motion-swing-meter[data-gait='run'] .motion-meter-fill {
+  background: #f1c15d;
+}
+.motion-meter-mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: #f1d28b;
+}
+.motion-meter-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: #ffffff26;
+}
+.motion-meter-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid #102b22;
+  border-radius: 50%;
+  background: #a9efd0;
+}
+#motion-turn-meter[data-turning='true'] .motion-meter-dot {
+  background: #f1c15d;
+}
+#motion-measures {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 12px 0;
+  font-size: 11px;
+}
+#motion-measures dt {
+  color: #c4d8c9;
+}
+#motion-measures dd {
+  margin: 0;
+}
+.motion-check input {
+  width: 20px;
+  height: 20px;
+}
+#motion-skeleton [data-quality='uncertain'] {
+  opacity: 0.55;
+}
+#motion-skeleton circle[data-quality='uncertain'] {
+  fill: #efe3c9;
+}
 @media (max-width: 760px), (max-height: 600px) {
   #motion-controls {
     left: 8px;
@@ -463,22 +619,255 @@ body:not(.in-game) #motion-controls,
   #motion-hud {
     padding: 12px;
   }
-  .motion-current strong {
-    font-size: 16px;
-  }
-  .motion-action-glance span {
-    font-size: 9px;
-  }
-  .motion-current {
-    gap: 6px;
-  }
 }
 @media (max-height: 500px) {
-  .motion-action-glance,
-  #motion-action-caption {
-    display: none;
+  /* A short landscape phone: the self view beside the status, not above it. */
+  #motion-hud:not([hidden]) {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
+  }
+  #motion-hud > * {
+    grid-column: 2;
+  }
+  /* The name and the bars across the top and bottom; the camera and the icons between. */
+  #motion-hud > .motion-hud-caption,
+  #motion-hud > .motion-meters {
+    grid-column: 1 / -1;
+  }
+  #motion-hud > .motion-self {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+  }
+  #motion-hud > .motion-moves {
+    grid-row: 2;
+    margin: 0 0 6px;
+  }
+  #motion-self {
+    max-height: none;
+  }
+  #motion-controls #motion-self-face {
+    right: 2px;
+    bottom: 2px;
+    padding: 2px 5px;
+    font-size: 9px;
   }
   .motion-preview {
     max-height: 130px;
+  }
+}
+
+/*
+ * Phones. The rail's button starts the controls, so nothing shows here
+ * until then. They then keep one home on an edge of the screen, chosen by how the phone stands:
+ * upright, a band along the bottom (the picture on the left; the name, the icons, the bars and
+ * the two buttons beside it); on its side, a column down the left edge, with the status plate
+ * and the messages of the middle moved right of it. The setup and the help open from the same
+ * edge as a sheet and fold back into it. The touch HUD is gone meanwhile.
+ */
+.touch-mode .game-viewport {
+  /* Icons to read from where the player stands; the band and the column follow from them. */
+  --motion-icon: clamp(40px, 6.2dvh, 56px);
+  /* The picture is as tall as what stands beside it: the name, the icons, the bars, the buttons. */
+  --motion-self-h: calc(2 * var(--motion-icon) + 112px);
+  --motion-side: 0px;
+}
+/* Over the play band's own display below. */
+.touch-mode #motion-controls[data-state='OFF'] {
+  display: none !important;
+}
+/* Upright: along the bottom edge, as wide as the phone (centred on a tablet). */
+.touch-mode #motion-controls[data-panel] {
+  top: auto;
+  right: var(--gr);
+  bottom: var(--gb);
+  left: var(--gl);
+  width: auto;
+  max-width: 520px;
+  margin-inline: auto;
+}
+/* The sheet rises no higher than the status plate and the minimap. */
+.touch-mode #motion-panel {
+  max-height: calc(
+    100dvh - var(--gt) - max(var(--plate-height), var(--map)) - 12px - var(--gb) - 52px
+  );
+}
+/*
+ * A failed start is a message to read and close: the rail is the way in again, so its button
+ * leaves the toolbar, and the touch HUD and the companion strip wait behind it.
+ */
+.touch-mode #motion-controls[data-state='ERROR'] .motion-toolbar,
+.touch-mode
+  .game-viewport:has(#motion-controls[data-state='ERROR'])
+  :is(#touch-controls, #mascot-target) {
+  display: none;
+}
+.touch-mode .motion-preview {
+  aspect-ratio: var(--motion-aspect, 16 / 9);
+  max-height: 38dvh;
+}
+/* Playing: one panel holds it all, so the HUD's own box gives way to the panel's grid. */
+.touch-mode #motion-controls[data-panel='none'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  grid-template-areas:
+    'self caption'
+    'self moves'
+    'self meters'
+    'self toolbar';
+  gap: 6px 10px;
+  padding: 10px;
+  border: 1px solid #77897c;
+  border-radius: 16px;
+  background: #142b23f5;
+  box-shadow: 0 8px 26px #0004;
+}
+.touch-mode #motion-controls[data-panel='none']:has(#motion-self-wrap[hidden]) {
+  column-gap: 0;
+}
+.touch-mode #motion-controls[data-panel='none'] #motion-hud {
+  display: contents;
+}
+.touch-mode #motion-controls[data-panel='none'] .motion-hud-caption {
+  grid-area: caption;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 14px;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.touch-mode #motion-controls[data-panel='none'] .motion-self {
+  grid-area: self;
+  margin: 0;
+}
+.touch-mode #motion-controls[data-panel='none'] .motion-moves {
+  grid-area: moves;
+  gap: 6px;
+  margin: 0;
+}
+/* Tiles as wide as the column, so they line up with the bars; the icons keep their size. */
+.touch-mode #motion-controls[data-panel='none'] .motion-moves img {
+  height: var(--motion-icon);
+  aspect-ratio: auto;
+}
+.touch-mode #motion-controls[data-panel='none'] .motion-meters {
+  grid-area: meters;
+  margin: 0;
+}
+.touch-mode #motion-controls[data-panel='none'] .motion-toolbar {
+  grid-area: toolbar;
+  align-self: end;
+  gap: 6px;
+}
+.touch-mode #motion-controls[data-panel='none'] .motion-toolbar button {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 4px 8px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+/* The picture in its own shape: upright when the phone stands upright. */
+.touch-mode #motion-controls[data-panel='none'] #motion-self {
+  width: auto;
+  height: var(--motion-self-h);
+  max-width: 46vw;
+  max-height: none;
+  aspect-ratio: var(--motion-aspect, 9 / 16);
+  border-radius: 8px;
+}
+.touch-mode #motion-controls #motion-self-face {
+  right: 4px;
+  bottom: 4px;
+  padding: 3px 7px;
+  font-size: 10px;
+}
+.touch-mode #motion-hud .motion-moves img {
+  border-radius: 9px;
+}
+.touch-mode .motion-meters {
+  gap: 6px;
+}
+.touch-mode .motion-meter {
+  grid-template-columns: 44px 1fr;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 14px;
+}
+.touch-mode .motion-meter > span:last-child {
+  display: none;
+}
+/*
+ * On its side: a column down the left edge, as tall as the screen (centred on a tall tablet).
+ * The status plate steps right of it, and what is shown in the middle centres on what is left.
+ */
+@media (orientation: landscape) {
+  .touch-mode .game-viewport {
+    --motion-icon: clamp(36px, 11.5dvh, 52px);
+  }
+  .touch-mode .game-viewport:has(#motion-controls:not([data-state='OFF'])) {
+    --motion-side: clamp(200px, 27vw, 248px);
+  }
+  .touch-mode .game-viewport:has(#motion-controls:not([data-state='OFF'], [data-panel='none'])) {
+    --motion-side: min(360px, 46vw);
+  }
+  .touch-mode #motion-controls[data-panel] {
+    top: var(--gt);
+    right: auto;
+    width: var(--motion-side);
+    max-width: none;
+    margin: auto 0;
+  }
+  .touch-mode #motion-panel {
+    max-height: calc(100dvh - var(--gt) - var(--gb) - 52px);
+  }
+  /* The setup is short on its side: the picture comes up, under the one line to read. */
+  .touch-mode #motion-controls .motion-steps {
+    display: none;
+  }
+  .touch-mode #motion-controls #motion-status {
+    margin: 6px 0 2px;
+    font-size: 16px;
+  }
+  .touch-mode #motion-controls[data-panel='none'] {
+    max-height: 480px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr auto;
+    grid-template-areas:
+      'caption'
+      'self'
+      'moves'
+      'meters'
+      '.'
+      'toolbar';
+  }
+  .touch-mode #motion-controls[data-panel='none'] .motion-self {
+    justify-self: center;
+  }
+  /* As wide as the column, unless the phone is too short for the rest beneath it. */
+  .touch-mode #motion-controls[data-panel='none'] #motion-self {
+    height: min(
+      calc((var(--motion-side) - 22px) / (var(--motion-aspect, 16 / 9))),
+      calc(100dvh - var(--gt) - var(--gb) - 2 * var(--motion-icon) - 150px)
+    );
+    max-width: 100%;
+    aspect-ratio: var(--motion-aspect, 16 / 9);
+  }
+  .touch-mode .game-viewport:has(#motion-controls:not([data-state='OFF'])) .status-plate {
+    left: calc(var(--gl) + var(--motion-side) + 10px);
+    width: min(
+      var(--plate),
+      calc(100vw - var(--gl) - var(--motion-side) - 10px - var(--gr) - var(--map) - 16px)
+    );
+  }
+  .touch-mode
+    .game-viewport:has(#motion-controls:not([data-state='OFF']))
+    :is(.toast-stack, .area-banner, .combat-status) {
+    left: calc(50% + (var(--gl) + var(--motion-side)) / 2);
+    max-width: calc(100vw - var(--gl) - var(--motion-side) - var(--gr) - 24px);
   }
 }

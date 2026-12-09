@@ -159,7 +159,10 @@ try {
   for (const pathname of [
     '/models/maruimo-octopus/asset.json',
     '/models/cat-kunoichi/asset.json',
-    '/motion/assets.json',
+    '/motion/faces/face-r02/maruimo-octopus.webp',
+    '/src/motion-review.js',
+    '/src/motion-recorder.js',
+    '/__dev/motion-review',
     '/.env',
     '/missing-page',
   ])
@@ -170,6 +173,10 @@ try {
   assert.equal(health.mode, 'solo');
   assert.equal(health.maxPlayers, 1);
   pass('Health is solo; online endpoints and unpublished paths remain unavailable');
+  await run('scripts/qa-public-body-motion.mjs', [path.join(output, 'body-motion'), base]);
+  pass(
+    'Public body controls start real on-device inference after opt-in and release the camera on desktop and touch',
+  );
   await run('scripts/qa-solo-play.mjs', [
     path.join(output, 'play'),
     `--url=${base}/`,

@@ -23,6 +23,8 @@ const icons = {
   paw: '<ellipse cx="5" cy="10" rx="1.7" ry="2.3" transform="rotate(-25 5 10)"/><ellipse cx="9" cy="5.7" rx="1.7" ry="2.3" transform="rotate(-12 9 5.7)"/><ellipse cx="15" cy="5.7" rx="1.7" ry="2.3" transform="rotate(12 15 5.7)"/><ellipse cx="19" cy="10" rx="1.7" ry="2.3" transform="rotate(25 19 10)"/><path d="M12 11.4c-2 0-2.8 1.9-4.3 3.4-1.3 1.3-2.2 2.4-1.6 4.1.5 1.6 2.1 2 3.6 1.4 1.5-.7 3.1-.7 4.6 0 1.5.6 3.1.2 3.6-1.4.6-1.7-.3-2.8-1.6-4.1-1.5-1.5-2.3-3.4-4.3-3.4Z"/>',
   // One figure for the player's own character; companions use the paw.
   person: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 21v-1.5a7 7 0 0 1 14 0V21"/>',
+  // A figure with its arms up inside a camera's frame: playing with the body (phone rail).
+  body: '<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="7.4" r="1.7"/><path d="M8.4 8.2 12 10.6l3.6-2.4M12 10.6v3.6m-2.6 4.2 2.6-4.2 2.6 4.2"/>',
   book: '<path d="M3 4h7l2 2 2-2h7v16h-7l-2 1-2-1H3V4Zm9 2v15M6 8h3m-3 4h3m6-4h3m-3 4h3"/>',
   arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',

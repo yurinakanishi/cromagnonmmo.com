@@ -13,7 +13,7 @@ import {
 } from './touch-input.js';
 
 export type TouchAction =
-  TouchCommand | 'menu' | 'settings' | 'map' | 'chat' | 'mascots' | 'center' | 'sound';
+  TouchCommand | 'menu' | 'settings' | 'map' | 'chat' | 'mascots' | 'center' | 'sound' | 'body';
 
 export const touchDevice = () =>
   navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
@@ -58,6 +58,8 @@ export class TouchControls {
       beginMove(): void;
       icon(name: string): string;
       chat: boolean;
+      /** The camera controls are in this build: the rail starts them (体の動作で遊ぶ). */
+      body?: boolean;
     },
   ) {
     this.root = document.createElement('section');
@@ -78,7 +80,11 @@ export class TouchControls {
       )
       .join(
         '',
-      )}<button type="button" data-touch-action="sound" aria-label="音をオンにする" aria-pressed="false"><span data-sound-icon>${hooks.icon('muted')}</span></button></nav>
+      )}<button type="button" data-touch-action="sound" aria-label="音をオンにする" aria-pressed="false"><span data-sound-icon>${hooks.icon('muted')}</span></button>${
+      hooks.body
+        ? `<button type="button" data-touch-action="body" aria-label="体の動作で遊ぶ">${hooks.icon('body')}</button>`
+        : ''
+    }</nav>
       <p class="touch-chat-peek" role="status" translate="no" hidden><b></b><span></span></p>
       <div class="touch-move" role="group" aria-label="移動パッド。触れた所から、浅く倒すと歩き、深く倒すと走ります"><span id="touch-stick" class="touch-stick" data-gait="rest" aria-hidden="true"><i class="touch-stick-knob"></i></span></div>
       <div class="touch-prompts" aria-label="いま使える行動"></div>

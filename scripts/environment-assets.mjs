@@ -64,7 +64,7 @@ export async function auditEnvironmentAssets(names, read, profile) {
     if (name === 'src/graphics-settings.js')
       throw new Error(`Removed graphics selector asset in ${profile.environment}: ${name}`);
     if (!profile.cameraControls && cameraAsset(name))
-      throw new Error(`Camera asset in MMO: ${name}`);
+      throw new Error(`Camera asset in a camera-disabled build: ${name}`);
     if (!/\.(?:m?js|html|css)$/.test(name)) continue;
     const code = (await read(name)).toString('utf8');
     if (
@@ -80,7 +80,7 @@ export async function auditEnvironmentAssets(names, read, profile) {
       !profile.cameraControls &&
       /getUserMedia|HandLandmarker|\/vendor\/mediapipe\/|\/src\/motion-|\/motion\//.test(code)
     )
-      throw new Error(`Camera implementation in MMO: ${name}`);
+      throw new Error(`Camera implementation in a camera-disabled build: ${name}`);
     if (!/\.m?js$/.test(name)) continue;
     const tree = ts.createSourceFile(name, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
     const references = [];
@@ -112,7 +112,7 @@ export async function auditEnvironmentAssets(names, read, profile) {
     visit(tree);
     for (const specifier of references) {
       // The pinned Emscripten loader imports this only in its Node branch.
-      // Browsers use the WASM path; MMO never ships this loader.
+      // Browsers use the WASM path.
       if (
         profile.cameraControls &&
         name === 'vendor/mediapipe/wasm/vision_wasm_module_internal.js' &&

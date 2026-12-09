@@ -157,17 +157,17 @@ test('all environment releases reject the removed graphics selector and its stor
   }
 });
 
-test('environment profiles isolate local ports/storage and keep MMO camera controls disabled', () => {
+test('environment profiles isolate local ports/storage and enable public camera controls', () => {
   assert.equal(ENVIRONMENTS.local.cameraControls, true);
   assert.equal(ENVIRONMENTS.exhibition.cameraControls, true);
-  assert.equal(ENVIRONMENTS.mmo.cameraControls, false);
+  assert.equal(ENVIRONMENTS.mmo.cameraControls, true);
   assert.equal(new Set(Object.values(ENVIRONMENTS).map((p) => p.port)).size, 3);
   assert.equal(ENVIRONMENTS.exhibition.storage, null);
   assert.notEqual(ENVIRONMENTS.local.storage, ENVIRONMENTS.mmo.storage);
   assert.throws(() => environmentProfile('constructor'));
   assert.throws(() => environmentProfile('unknown'));
   assert.throws(() => {
-    ENVIRONMENTS.mmo.cameraControls = true;
+    ENVIRONMENTS.mmo.cameraControls = false;
   }, TypeError);
   const options = localVerificationSettings('C:/game');
   assert.equal(options.host, '127.0.0.1');
@@ -176,8 +176,19 @@ test('environment profiles isolate local ports/storage and keep MMO camera contr
     assert.throws(() => localVerificationSettings('C:/game', port));
 });
 
-test('MMO hand entry cannot create UI or start a camera, even if passed local hooks', async () => {
+test('the public build retains the opt-in camera entry, assets and styles', async () => {
   const profile = browserBuildProfile('mmo');
+  const entry = await readFile('dist/src/hand-controls.js');
+  assert.match(entry.toString(), /from '.\/motion-game-controls\.js'/);
+  assert.equal(environmentAsset('src/hand-controls.js', entry, profile), entry);
+  const html = await readFile('public/index.html');
+  assert.match(html.toString(), /motion-controls\.css/);
+  for (const name of ['index.html', 'en/index.html'])
+    assert.equal(environmentAsset(name, html, profile), html);
+});
+
+test('A camera-disabled profile’s hand entry cannot create UI or start a camera, even if passed local hooks', async () => {
+  const profile = { ...browserBuildProfile('mmo'), cameraControls: false };
   const stub = environmentAsset(
     'src/hand-controls.js',
     Buffer.from('original'),
@@ -216,7 +227,7 @@ test('MMO hand entry cannot create UI or start a camera, even if passed local ho
   );
 });
 
-test('actual emitted MMO browser modules have a complete dependency graph without recognizer assets', async () => {
+test('actual emitted MMO browser modules have a complete dependency graph including the recognizer', async () => {
   const profile = browserBuildProfile('mmo', '2026-10-06T00:00:00.000Z');
   const files = new Map([['build-profile.json', Buffer.from(JSON.stringify(profile))]]);
   async function collect(directory, prefix) {
@@ -245,14 +256,16 @@ test('actual emitted MMO browser modules have a complete dependency graph withou
     async (name) => files.get(name),
     profile,
   );
-  assert.equal(audit.cameraControls, false);
+  assert.equal(audit.cameraControls, true);
+  assert.ok(files.has('src/motion-worker.js'));
+  assert.ok(files.has('vendor/mediapipe/wasm/vision_wasm_module_internal.wasm'));
   assert.ok(files.has('src/touch-controls.js'));
   assert.ok(files.has('src/gamepad-ui.js'));
   assert.ok(files.has('src/assisted-controls.js'));
 });
 
 test('release auditing rejects camera leaks and broken static/dynamic/worker dependencies', async () => {
-  const profile = browserBuildProfile('mmo');
+  const profile = { ...browserBuildProfile('mmo'), cameraControls: false };
   const make = (code) =>
     new Map([
       ['build-profile.json', Buffer.from(JSON.stringify(profile))],

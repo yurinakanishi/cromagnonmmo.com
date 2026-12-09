@@ -199,8 +199,8 @@ for (const kind of ['wood', 'stone'])
             f.advance();
           }
           checked++;
-          if (Math.hypot(point.x - resource.x, point.z - resource.z) > GATHER_RANGE)
-            formerlyUnreachable++;
+          // Before edge-based gathering, the reach was 1 m from the pile's centre.
+          if (Math.hypot(point.x - resource.x, point.z - resource.z) > 1) formerlyUnreachable++;
         }
       }
       assert.equal(checked, 48);
@@ -317,4 +317,10 @@ test('gathering has an independent visible cue with companions, recall, inspecti
   const actions = touchActions(context);
   assert.ok(actions.some((a) => a.action === 'pet'));
   assert.ok(actions.some((a) => a.action === 'interact' && a.label === '石を採集する'));
+});
+
+test('a human reaches 1.5 m from a pile’s edge and meat 3 m from the pile’s centre', async () => {
+  const { HUNTING } = await import('../dist/shared/hunting.mjs');
+  assert.equal(GATHER_RANGE, 1.5);
+  assert.equal(HUNTING.harvestRange, 3);
 });

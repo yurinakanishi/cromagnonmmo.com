@@ -1,5 +1,6 @@
 import type { HandPose, HandSample } from './motion-hands.js';
-export type MotionAction = 'attack' | 'jump' | 'interact';
+/** interact: a pet stroke (whole body) or the hand controls' stroke; grab: パー then グー. */
+export type MotionAction = 'attack' | 'jump' | 'interact' | 'grab';
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
 /** Position gates are exclusive: chest = attack, high = jump, low = stroke. */
