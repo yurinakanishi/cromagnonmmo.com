@@ -37,6 +37,8 @@ const { CHARACTER_MODELS } = await import('../dist/shared/characters.mjs');
 const { CLOTHING_DYE_RULES } = await import('../dist/src/clothing-dye-rules.js');
 const { characterPortraitUrls } = await import('../dist/src/character-portraits.js');
 const { MASCOT_PORTRAITS } = await import('../dist/src/mascot-portraits.js');
+const { faceImageUrl } = await import('../dist/src/motion-face-images.js');
+const { MOTION_MOVES, motionIconUrl } = await import('../dist/src/motion-icons.js');
 const { CHARACTER_ROSTER, characterModelReleased, characterSpeciesReleased } =
   await import('../dist/shared/character-roster.mjs');
 const { GROUND_MASCOTS } = await import('../dist/shared/friend-mascots.mjs');
@@ -49,7 +51,7 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const { browserBuildProfile, environmentAsset, auditEnvironmentDirectory, runtimeTextureRecords } =
   await import('./environment-assets.mjs');
 const profile = browserBuildProfile('mmo', new Date().toISOString());
-await prepareVendor({ cameraControls: false });
+await prepareVendor(profile);
 // A separate output root permits QA without replacing an active preview's files.
 const outputArg = process.argv.find((arg) => arg.startsWith('--output-root='));
 const buildRoot = outputArg ? path.resolve(root, outputArg.slice('--output-root='.length)) : root;
@@ -216,6 +218,22 @@ await publish(
 );
 for (const directory of ['dist/src', 'dist/shared']) await collect(directory, /\.(js|mjs|css)$/);
 await collect('public/vendor', /\.(js|mjs|wasm|txt)$/);
+if (profile.cameraControls) {
+  const manifest = await readFile(path.join(root, 'public/motion/assets.json'));
+  await publish('/motion/assets.json', manifest);
+  for (const { url, bytes, sha256 } of JSON.parse(manifest).files) {
+    const asset = await readFile(path.join(root, 'public', url));
+    if (asset.length !== bytes || hash(asset) !== sha256)
+      throw new Error(`Motion asset integrity mismatch: ${url}`);
+    await publish(url, asset);
+  }
+  for (const url of [
+    '/motion/MEDIAPIPE-LICENSE.txt',
+    ...publicCharacters.map((model) => faceImageUrl(model.key)),
+    ...MOTION_MOVES.map(({ move }) => motionIconUrl(move)),
+  ])
+    await publish(url, await readFile(path.join(root, 'public', url)));
+}
 await collect('public/audio', /\.(wav|mp3|json|txt)$/);
 await collect('public/spawn', /\.jpg$/);
 for (const url of publicTitleImages)
@@ -459,7 +477,9 @@ const immutableModels =
 await publish(
   '/_headers',
   Buffer.from(
-    '/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(), microphone=()\n  Cache-Control: no-cache\n/models/*.bin\n  Cache-Control: public, max-age=31536000, immutable\n' +
+    `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  X-Frame-Options: DENY\n  Permissions-Policy: camera=(${profile.cameraControls ? 'self' : ''}), microphone=()\n  Cache-Control: no-cache\n/models/*.bin\n  Cache-Control: public, max-age=31536000, immutable\n` +
+      // MediaPipe's usage logger runs in this worker. Its models and WASM are all same-origin.
+      "/src/motion-worker.js\n  Content-Security-Policy: connect-src 'self'\n" +
       siteHeaders +
       (immutableModels
         ? '/models/*.glb\n  Cache-Control: public, max-age=31536000, immutable\n'

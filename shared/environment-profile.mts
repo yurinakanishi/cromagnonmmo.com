@@ -18,7 +18,7 @@ export const ENVIRONMENTS = Object.freeze({
   }),
   mmo: Object.freeze({
     id: 'mmo' as const,
-    cameraControls: false,
+    cameraControls: true,
     port: 8787,
     room: 'EMBER',
     storage: '.wrangler/state/mmo',

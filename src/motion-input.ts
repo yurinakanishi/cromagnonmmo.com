@@ -8,7 +8,7 @@ import {
 } from './motion-hands.js';
 import { MotionHandActions, MotionJump, type MotionAction } from './motion-actions.js';
 export type { MotionAction } from './motion-actions.js';
-export type { Hand } from './motion-hands.js';
+export type { Hand, Point } from './motion-hands.js';
 export type MotionState =
   'OFF' | 'STARTING' | 'CALIBRATING' | 'READY' | 'ACTIVE' | 'RECOVERING' | 'PAUSED' | 'ERROR';
 export interface MotionFrame {

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { MotionCamera } from '../dist/src/motion-camera.js';
 import { syntheticHands } from './helpers/motion-hands.mjs';
 import { MotionInputAdapter } from '../dist/src/motion-input.js';
+import { MotionBodyInput } from '../dist/src/motion-body-input.js';
+import { syntheticBody } from './helpers/motion-body.mjs';
 
 // Exercise camera/Worker lifecycle without a browser, real images or permissions.
-function rig(t, applyInput = () => {}) {
+function rig(t, applyInput = () => {}, makeInput = () => new MotionInputAdapter()) {
   let now = 0,
     nextId = 0;
   const timers = new Map(),
@@ -84,6 +86,7 @@ function rig(t, applyInput = () => {}) {
     inFlight = 0;
     maxInFlight = 0;
     hands = null;
+    body = null;
     constructor() {
       workers.push(this);
     }
@@ -103,6 +106,7 @@ function rig(t, applyInput = () => {}) {
             width: 640,
             height: 480,
             hands: this.hands,
+            body: this.body,
             inferenceMs: this.delay || 1,
           });
         };
@@ -128,7 +132,7 @@ function rig(t, applyInput = () => {}) {
   replace('isSecureContext', true);
   replace('Worker', Worker);
   replace('createImageBitmap', async () => ({ close() {} }));
-  const input = new MotionInputAdapter();
+  const input = makeInput();
   const camera = new MotionCamera(
     input,
     video,
@@ -366,4 +370,32 @@ test('fresh missing-hand results deliver held edge movement; stalled capture sti
   await r.tick(300, false);
   assert.equal(r.input.edgeHolding, false);
   assert.equal(r.input.read(performance.now()).active, false);
+});
+
+test('body mode loads the Pose model and drives the whole-body input from worker results', async (t) => {
+  const r = rig(
+    t,
+    () => {},
+    () => new MotionBodyInput(),
+  );
+  await r.camera.start({ delegate: 'CPU', hz: 20 });
+  const worker = r.workers[0];
+  assert.equal(worker.messages.find((m) => m.type === 'init').mode, 'body');
+  worker.emit({ type: 'ready', modelLoadMs: 1 });
+  assert.equal(r.input.state, 'CALIBRATING');
+  worker.body = syntheticBody();
+  await r.tick(4000);
+  assert.equal(r.input.state, 'ACTIVE');
+  assert.equal(r.camera.debugFrame.landmarks.length, 33);
+  assert.equal(r.camera.debugFrame.visibility.length, 33);
+  assert.ok(r.camera.metrics.valid > 20);
+  worker.body = null;
+  await r.tick(400);
+  assert.equal(r.input.state, 'RECOVERING');
+});
+
+test('hand mode still asks the worker for the hand model', async (t) => {
+  const r = rig(t);
+  await r.camera.start({ delegate: 'CPU', hz: 15 });
+  assert.equal(r.workers[0].messages.find((m) => m.type === 'init').mode, 'hands');
 });

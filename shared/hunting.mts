@@ -25,7 +25,8 @@ export const HUNTING = Object.freeze({
   maxHealth: 100,
   deathDurationMs: 1200,
   meatPerAnimal: 4,
-  harvestRange: 2.2,
+  /** Reach from the centre of the meat pile, in metres. */
+  harvestRange: 3,
   respawnMs: 90000,
   cookRange: 3.4,
   cookDurationMs: 3000,

@@ -1,10 +1,8 @@
 import { WORLD } from './world.mjs';
 
-// Solid resources use their outside edge; passable plants use their centre. The server
-// check and every client input use the same reach: one metre for a human-sized player.
-export const GATHER_RANGE = 1;
-// A broader body reaches as far from its own edge as a human does: the ape cannot
-// stand within 1 m of any pile.
+// Solid resources use their outside edge; passable plants use their centre.
+export const GATHER_RANGE = 1.5;
+// Keep the same reach from a broader body’s edge.
 export const gatherRange = (player) =>
   GATHER_RANGE + Math.max(0, (player?.radius ?? WORLD.playerRadius) - WORLD.playerRadius);
 

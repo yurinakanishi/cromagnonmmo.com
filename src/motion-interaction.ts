@@ -1,5 +1,10 @@
 import type { MotionIntent, Offset } from './motion-input.js';
 
+export { interactionTarget as motionTarget } from './interaction-target.js';
+export type {
+  InteractionTarget as MotionPet,
+  InteractionTarget as MotionTarget,
+} from './interaction-target.js';
 interface MovementSample {
   offset: Offset | null;
   push: number | null;
@@ -14,20 +19,26 @@ export class MotionPetHold {
   get active() {
     return !!this.held;
   }
-  begin(session: number, now: number, sample: MovementSample) {
-    this.held = { session, at: now, seen: false, reference: { ...sample } };
+  /** sample is null for whole-body controls, which have no hand position to compare. */
+  begin(session: number, now: number, sample: MovementSample | null) {
+    this.held = {
+      session,
+      at: now,
+      seen: false,
+      reference: sample ? { ...sample } : { offset: null, push: null, roll: null },
+    };
     this.changeAt = null;
   }
   reset() {
     this.held = null;
     this.changeAt = null;
   }
-  filter(
-    intent: MotionIntent,
-    sample: MovementSample,
+  filter<T extends MotionIntent>(
+    intent: T,
+    sample: MovementSample | null,
     petting: boolean,
     now: number,
-  ): MotionIntent {
+  ): T {
     const held = this.held;
     if (!held) return intent;
     if (held.session !== intent.sessionId) {
@@ -39,6 +50,17 @@ export class MotionPetHold {
     if (!held.seen && now - held.at > 900) {
       this.reset();
       return intent;
+    }
+    if (!sample) {
+      // Whole body: swinging the arms to walk or clearly facing aside cancels the pet pose.
+      const deliberate = intent.forward > 0.1 || Math.abs(intent.turn) > 0.35;
+      this.changeAt = deliberate ? (this.changeAt ?? intent.sampledAtMainMs) : null;
+      if (this.changeAt !== null && intent.sampledAtMainMs - this.changeAt >= 80) {
+        this.reset();
+        return intent;
+      }
+      if (held.seen && !petting && !deliberate) this.reset();
+      return { ...intent, forward: 0, turn: 0 };
     }
     const ref = held.reference;
     if (sample.offset) {

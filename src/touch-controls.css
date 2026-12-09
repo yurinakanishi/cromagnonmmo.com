@@ -857,9 +857,6 @@ body.touch-mode {
     animation: none;
   }
 }
-.touch-mode #motion-controls[data-state='OFF'] {
-  display: none;
-}
 .touch-mode dialog {
   max-height: calc(
     100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))

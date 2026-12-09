@@ -209,6 +209,8 @@ export class WorldRenderer {
   onFrameTiming: ((ms: number) => void) | null = null;
   private automaticHeading: number | null = null;
   private automaticCameraActive = false;
+  /** How fast (per second) the automatic camera turns after the heading. */
+  private automaticCameraRate = 3.2;
   private touchCamera = new TouchCameraFollow();
   private automaticDistance: number | null = null;
   /** How far the camera has risen over the player's head from a wall it was pressed to (0-1),
@@ -1930,7 +1932,9 @@ export class WorldRenderer {
   setTouchMovement(dx: number, dz: number) {
     this.touchCamera.movement(dx, dz);
   }
-  setAutomaticCamera(heading: number | null, active = true) {
+  /** followRate: how fast (per second) the camera turns after the heading. */
+  setAutomaticCamera(heading: number | null, active = true, followRate = 3.2) {
+    this.automaticCameraRate = followRate;
     if (heading !== null && this.automaticHeading === null) {
       this.endCompanionView();
       this.cancel?.();
@@ -2871,7 +2875,10 @@ export class WorldRenderer {
     if (this.automaticHeading !== null && this.automaticCameraActive && !viewed) {
       const delta = wrapHeading(this.automaticHeading + Math.PI - this.yaw);
       this.yaw = wrapHeading(
-        this.yaw + (Math.abs(delta) < 0.001 ? delta : delta * (1 - Math.exp(-dt * 3.2))),
+        this.yaw +
+          (Math.abs(delta) < 0.001
+            ? delta
+            : delta * (1 - Math.exp(-dt * this.automaticCameraRate))),
       );
       this.pitch += (0.32 - this.pitch) * (1 - Math.exp(-dt * 2.5));
     }
