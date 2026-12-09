@@ -131,7 +131,8 @@ test('only meat within harvest range is traced, and the nearest visible one is h
       meat('near', 9, 11.5, 2),
       { id: 'respawning', phase: 'respawning', x: 10, z: 10.5 },
       meat('nearest', 8.5, 10, 1),
-      meat('outside', 10, 13),
+      // 3.5 m away: outside the 3 m harvest range.
+      meat('outside', 10, 13.5),
     ];
   for (let i = 0; i < 24; i++)
     animals.push({ id: `herd-${i}`, phase: 'alive', x: 30 + i * 3, z: 40, radius: 1.9 });
@@ -144,7 +145,7 @@ test('only meat within harvest range is traced, and the nearest visible one is h
 
 test('with nothing harvestable no animal is traced at all', () => {
   const world = openWorld(),
-    animals = [meat('far', 13, 10), meat('farther', 40, 40)];
+    animals = [meat('far', 13.5, 10), meat('farther', 40, 40)];
   for (let i = 0; i < 12; i++)
     animals.push({ id: `mammoth-${i}`, phase: i % 3 ? 'alive' : 'dying', x: 20 + i * 5, z: 30 });
   const { result, current, baseline } = interact({ camp: { x: 50, z: 50 }, animals }, P(), world);
@@ -176,7 +177,7 @@ test('blocked meat in range and visible meat out of range fall through to cookin
   const world = walledWorld(),
     player = { ...P(), inventory: { rawMeat: 1 } },
     state = {
-      animals: [meat('behind-wall', 11.6, 10), meat('visible-far', 7, 10)],
+      animals: [meat('behind-wall', 11.6, 10), meat('visible-far', 6.5, 10)],
       cookingFires: [{ id: 'hearth', x: 9, z: 11 }],
     };
   const { result, current, baseline } = interact(state, player, world);
@@ -239,8 +240,9 @@ test('the exact harvest range and order-dependent NaN distances behave as before
   const world = openWorld(),
     origin = { id: 'p', x: 0, z: 0, inventory: {} },
     edge = meat('edge', HUNTING.harvestRange, 0),
-    beyond = meat('beyond', 2.2000000000000006, 0);
-  assert.equal(huntingDistance(origin, edge), 2.2);
+    // The next double after the 3 m range.
+    beyond = meat('beyond', 3.0000000000000004, 0);
+  assert.equal(huntingDistance(origin, edge), 3);
   assert.deepEqual(interact({ animals: [edge] }, origin, world).result, harvest('edge', 3));
   assert.equal(interact({ animals: [beyond] }, origin, world).result, null);
   assert.deepEqual(interact({ animals: [beyond, edge] }, origin, world).current.traced, ['edge']);
